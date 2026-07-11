@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF RAG Interface</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap');
+
+        /* CSS reset & base styles */
+        :root {
+            --bg: #000000;
+            --glass-bg: rgba(10, 10, 10, 0.3);
+            --glass-border: rgba(255, 255, 255, 0.05);
+            --neon-primary: #00f3ff;
+            --neon-secondary: #bc13fe;
+            --text-main: #ffffff;
+            --text-muted: #a0a0a0;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', system-ui, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* 3D Canvas Background */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+        }
+
+        /* Navbar */
+        .navbar {
+            width: 100%;
+            background: rgba(5, 5, 5, 0.5);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--glass-border);
+            display: flex;
+            justify-content: center;
+            padding: 15px 0;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .nav-container {
+            width: 90%;
+            max-width: 1200px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .brand {
+            font-size: 1.5rem;
+            font-weight: 800;
+            background: linear-gradient(90deg, var(--neon-primary), var(--neon-secondary));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 20px;
+        }
+
+        .nav-link {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 8px 16px;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .nav-link:hover {
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .nav-link.active {
+            color: var(--neon-primary);
+            background: rgba(0, 243, 255, 0.1);
+            border: 1px solid rgba(0, 243, 255, 0.2);
+        }
+
+        /* Layout & Pages */
+        .main-content {
+            width: 90%;
+            max-width: 800px; /* Single column centered */
+            margin: 40px auto;
+            z-index: 1;
+            position: relative;
+        }
+
+        .page {
+            display: none;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+
+        .page.active {
+            display: block;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            transition: transform 0.3s ease, box-shadow 0.3s ease, background 0.3s ease;
+        }
+
+        .glass-panel:hover {
+            transform: translateY(-2px);
+            background: rgba(15, 15, 15, 0.4);
+            box-shadow: 0 12px 40px 0 rgba(0, 243, 255, 0.1);
+        }
+
+        h2 {
+            margin-top: 0;
+            font-weight: 600;
+            font-size: 1.8rem;
+            margin-bottom: 25px;
+        }
+
+        h3 {
+            font-weight: 600;
+            margin-top: 0;
+        }
+
+        /* Forms & Inputs */
+        input[type="file"], input[type="text"] {
+            width: 100%;
+            padding: 16px 20px;
+            margin: 10px 0 25px 0;
+            background: rgba(10, 10, 10, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            color: white;
+            font-size: 1rem;
+            outline: none;
+            transition: all 0.2s ease;
+            box-sizing: border-box;
+        }
+        
+        input[type="file"]::file-selector-button {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid var(--glass-border);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-right: 15px;
+            transition: background 0.3s;
+        }
+        
+        input[type="file"]::file-selector-button:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        input[type="text"]:focus {
+            border-color: rgba(0, 243, 255, 0.5);
+            background: rgba(20, 20, 20, 0.6);
+            box-shadow: 0 0 0 2px rgba(0, 243, 255, 0.1);
+        }
+
+        button {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--neon-primary), #6f1ccf);
+            color: #000;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            letter-spacing: 0.5px;
+        }
+
+        button:hover {
+            transform: scale(1.02);
+            box-shadow: 0 0 20px rgba(188, 19, 254, 0.4);
+        }
+
+        /* Messages */
+        #upload-message {
+            margin-top: 15px;
+            font-size: 1rem;
+            color: #4ade80;
+            text-align: center;
+        }
+
+        /* Chat/Answer Area */
+        .answer-box {
+            margin-top: 20px;
+            padding: 25px;
+            background: rgba(0, 0, 0, 0.2);
+            border-left: 4px solid var(--neon-primary);
+            border-radius: 0 12px 12px 0;
+            font-size: 1.05rem;
+            line-height: 1.7;
+            white-space: pre-wrap;
+        }
+
+        /* Loading Overlay (Scanner) */
+        #loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        #loading-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .scanner-container {
+            width: 120px;
+            height: 160px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid var(--glass-border);
+            border-radius: 10px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.2);
+            backdrop-filter: blur(2px);
+        }
+
+        .scanner-container::before {
+            content: '';
+            position: absolute;
+            top: 20px;
+            left: 15%;
+            width: 70%;
+            height: 2px;
+            background: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 20px 0 rgba(255, 255, 255, 0.15), 0 40px 0 rgba(255, 255, 255, 0.15), 0 60px 0 rgba(255, 255, 255, 0.15), 0 80px 0 rgba(255, 255, 255, 0.15);
+        }
+
+        .scanner-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: var(--neon-primary);
+            box-shadow: 0 0 15px var(--neon-primary), 0 0 30px var(--neon-primary);
+            animation: scan 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        }
+
+        @keyframes scan {
+            0% { top: 0%; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+
+        .loading-text {
+            margin-top: 30px;
+            font-size: 1.2rem;
+            color: var(--neon-primary);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-weight: 600;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.5; text-shadow: none; }
+            50% { opacity: 1; text-shadow: 0 0 10px var(--neon-primary); }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--neon-secondary);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="loading-overlay">
+        <div class="scanner-container">
+            <div class="scanner-line"></div>
+        </div>
+        <div class="loading-text" id="loading-msg">Processing...</div>
+    </div>
+
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="brand">Neural RAG Core</div>
+            <div class="nav-links">
+                <a class="nav-link active" onclick="switchPage('page-query', this)">Neural Query</a>
+                <a class="nav-link" onclick="switchPage('page-upload', this)">Knowledge Base</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <div class="main-content">
+        
+        <!-- Query Page (Default) -->
+        <div id="page-query" class="page active">
+            <div class="glass-panel">
+                <h2>Neural Query</h2>
+                <form id="question-form" method="POST">
+                    {% csrf_token %}
+                    <input type="text" name="question" id="question-input" placeholder="Query the system..." required>
+                    <button type="submit">Execute Search</button>
+                </form>
+
+                <div style="margin-top: 40px; display: block;" id="response-container">
+                    <h3>Response Output</h3>
+                    <div class="answer-box" id="answer-output">
+                        {% if is_cached %}
+                        <div style="font-size: 0.75rem; color: var(--neon-primary); margin-bottom: 12px; display: flex; align-items: center; gap: 6px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase;">
+                            <svg width="12" height="12" fill="currentColor" viewBox="0 0 16 16"><path d="M11.251.068a.5.5 0 0 1 .227.58L9.677 6.5H13a.5.5 0 0 1 .364.843l-8 8.5a.5.5 0 0 1-.842-.49L6.323 9.5H3a.5.5 0 0 1-.364-.843l8-8.5a.5.5 0 0 1 .615-.09z"/></svg>
+                            Loaded from Cache
+                        </div>
+                        {% endif %}
+                        {{ answer }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Upload Page -->
+        <div id="page-upload" class="page">
+            <div class="glass-panel" style="text-align: center;">
+                <h2>Inject Knowledge Base</h2>
+                <p style="color: var(--text-muted); margin-bottom: 30px;">Upload a PDF document to train the neural network on its contents.</p>
+                <form id="upload-form" method="POST" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="file" name="pdf" id="pdf-upload" accept=".pdf" required>
+                    <button type="submit" style="max-width: 300px; margin: 0 auto;">Initialize Document</button>
+                </form>
+                <div id="upload-message">
+                    {% if message %}{{ message }}{% endif %}
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <script>
+        // --- Page Routing (SPA style) ---
+        function switchPage(pageId, navElement) {
+            // Update nav links
+            document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
+            navElement.classList.add('active');
+
+            // Hide all pages, wait for fade out, then show new page
+            const pages = document.querySelectorAll('.page');
+            pages.forEach(page => {
+                page.classList.remove('active');
+            });
+            
+            // Small delay to allow fade out before showing new
+            setTimeout(() => {
+                document.getElementById(pageId).classList.add('active');
+            }, 10);
+        }
+
+        // --- 3D Background (Three.js) ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        // Create particles (nodes)
+        const geometry = new THREE.BufferGeometry();
+        const particlesCount = 800;
+        const posArray = new Float32Array(particlesCount * 3);
+        const colorsArray = new Float32Array(particlesCount * 3);
+
+        const color1 = new THREE.Color('#00f3ff'); // cyan
+        const color2 = new THREE.Color('#bc13fe'); // purple
+
+        for(let i = 0; i < particlesCount * 3; i+=3) {
+            posArray[i] = (Math.random() - 0.5) * 20;
+            posArray[i+1] = (Math.random() - 0.5) * 20;
+            posArray[i+2] = (Math.random() - 0.5) * 20;
+            
+            // Mix colors
+            const mixedColor = color1.clone().lerp(color2, Math.random());
+            colorsArray[i] = mixedColor.r;
+            colorsArray[i+1] = mixedColor.g;
+            colorsArray[i+2] = mixedColor.b;
+        }
+
+        geometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        geometry.setAttribute('color', new THREE.BufferAttribute(colorsArray, 3));
+
+        const material = new THREE.PointsMaterial({
+            size: 0.04,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.8,
+            blending: THREE.AdditiveBlending
+        });
+
+        const particlesMesh = new THREE.Points(geometry, material);
+        scene.add(particlesMesh);
+
+        // Lines connecting particles (using LineSegments for performance)
+        const lineMaterial = new THREE.LineBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.04,
+            blending: THREE.AdditiveBlending
+        });
+        const lineMesh = new THREE.LineSegments(geometry, lineMaterial);
+        scene.add(lineMesh);
+
+        camera.position.z = 6;
+
+        // Animation Loop
+        let mouseX = 0;
+        let mouseY = 0;
+        let targetX = 0;
+        let targetY = 0;
+        const windowHalfX = window.innerWidth / 2;
+        const windowHalfY = window.innerHeight / 2;
+
+        document.addEventListener('mousemove', (event) => {
+            mouseX = (event.clientX - windowHalfX);
+            mouseY = (event.clientY - windowHalfY);
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+            targetX = mouseX * 0.001;
+            targetY = mouseY * 0.001;
+            
+            particlesMesh.rotation.y += 0.001;
+            particlesMesh.rotation.x += 0.0005;
+            lineMesh.rotation.y += 0.001;
+            lineMesh.rotation.x += 0.0005;
+
+            // Interactive mouse movement
+            particlesMesh.rotation.y += 0.02 * (targetX - particlesMesh.rotation.y);
+            particlesMesh.rotation.x += 0.02 * (targetY - particlesMesh.rotation.x);
+            lineMesh.rotation.y += 0.02 * (targetX - lineMesh.rotation.y);
+            lineMesh.rotation.x += 0.02 * (targetY - lineMesh.rotation.x);
+
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- Form Handling (AJAX) ---
+        const overlay = document.getElementById('loading-overlay');
+        const loadingMsg = document.getElementById('loading-msg');
+
+        function showLoading(msg) {
+            loadingMsg.innerText = msg;
+            overlay.classList.add('active');
+        }
+
+        function hideLoading() {
+            overlay.classList.remove('active');
+        }
+
+        async function submitForm(e, form, msg, isUpload) {
+            e.preventDefault();
+            showLoading(msg);
+            
+            const formData = new FormData(form);
+            try {
+                const response = await fetch(window.location.href, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (response.ok) {
+                    const html = await response.text();
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+                    
+                    if (isUpload) {
+                        document.getElementById('upload-message').innerHTML = doc.getElementById('upload-message').innerHTML;
+                        form.reset();
+                    } else {
+                        document.getElementById('answer-output').innerHTML = doc.getElementById('answer-output').innerHTML;
+                    }
+                } else {
+                    alert('An error occurred during the request.');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('A network error occurred.');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        document.getElementById('upload-form').addEventListener('submit', (e) => {
+            submitForm(e, e.target, 'Scanning Document...', true);
+        });
+
+        document.getElementById('question-form').addEventListener('submit', (e) => {
+            submitForm(e, e.target, 'Querying Neural Base...', false);
+        });
+    </script>
+</body>
+</html>
