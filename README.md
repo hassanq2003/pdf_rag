@@ -46,6 +46,11 @@ The app uses OpenRouter to communicate with LLMs. You need to provide an API key
 2. Add your OpenRouter API key to the file like this:
    ```env
    OPENROUTER_API_KEY=your_openrouter_api_key_here
+
+   # Optional Django settings (needed before deploying publicly)
+   DJANGO_SECRET_KEY=your_long_random_secret_key
+   DJANGO_DEBUG=True
+   DJANGO_ALLOWED_HOSTS=
    ```
 
 ### 5. Run Database Migrations
